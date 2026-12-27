@@ -86,10 +86,7 @@ def LQRStep(n_state,
                     kt = -(1./Qt_uu.squeeze(2))*qt_u
                 else:
                     if u_zero_I is None:
-                        Qt_uu_inv = [
-                            torch.pinverse(Qt_uu[i]) for i in range(Qt_uu.shape[0])
-                        ]
-                        Qt_uu_inv = torch.stack(Qt_uu_inv)
+                        Qt_uu_inv = torch.pinverse(Qt_uu)
                         Kt = -Qt_uu_inv.bmm(Qt_ux)
                         kt = util.bmv(-Qt_uu_inv, qt_u)
 
