@@ -305,11 +305,15 @@ def LQRStep(n_state,
                 x_init, C, c, F, f, Ks, ks)
             ctx.save_for_backward(x_init, C, c, F, f, new_x, new_u)
 
-            return new_x, new_u, torch.Tensor([n_total_qp_iter]), \
-              for_out.costs, for_out.full_du_norm, for_out.mean_alphas
+            # Only the trajectory has an implicit derivative. The other
+            # four outputs are diagnostics from the line search.
+            diagnostics = (torch.Tensor([n_total_qp_iter]), for_out.costs,
+                           for_out.full_du_norm, for_out.mean_alphas)
+            ctx.mark_non_differentiable(*diagnostics)
+            return (new_x, new_u) + diagnostics
 
         @staticmethod
-        def backward(ctx, dl_dx, dl_du, temp=None, temp2=None):
+        def backward(ctx, dl_dx, dl_du, *grad_diagnostics):
             start = time.time()
             x_init, C, c, F, f, new_x, new_u = ctx.saved_tensors
 
@@ -394,12 +398,14 @@ def LQRStep(n_state,
 
                 dF[t] = -(util.bger(dlamt, xut) + util.bger(lamt, dxut))
 
-            if f.nelement() > 0:
+            if f is None:
+                df = None
+            elif f.nelement() > 0:
                 _dlams = dlams[1:]
                 assert _dlams.shape == f.shape
                 df = -_dlams
             else:
-                df = torch.Tensor()
+                df = torch.empty_like(f)
 
             dx_init = -dlams[0]
 
